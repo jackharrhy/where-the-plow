@@ -14,6 +14,8 @@ RUN uv sync --frozen --no-dev
 
 COPY src/ src/
 COPY CHANGELOG.md cli.py ./
+# Install the project itself now that src/ exists (runtime uses --no-sync).
+RUN uv sync --frozen --no-dev
 RUN uv run --no-sync python cli.py changelog
 
 EXPOSE 8000
