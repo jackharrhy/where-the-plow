@@ -1,5 +1,18 @@
-<!-- changelog-id: 13 -->
+<!-- changelog-id: 14 -->
 # Changelog
+
+## 2026-12-21 — New Season, New Where the Plow
+Winter's back, and so is the plow tracker! Under the hood, everything has been
+updated and tuned to handle the bigger crowds that show up when a storm rolls
+in. The map loads faster, uses less data, and stops checking for updates while
+it's sitting in a background tab, then catches up as soon as you come back.
+The coverage view now loads its heavier mapping tools only when you open it.
+
+The look has had a light tidy too: a cooler, night-sky panel colour, a few
+less cluttered hints, and the welcome screen now lists every town and fleet
+being tracked.
+
+[View changes](https://github.com/jackharrhy/where-the-plow/compare/1e728ac...b7d4a18)
 
 ## 2026-02-26 - Paradise Plows Added
 The Town of Paradise snowplow fleet is now tracked alongside St. John's, Mount
