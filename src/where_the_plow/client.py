@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from pydantic import BaseModel, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 
 logger = logging.getLogger(__name__)
 
@@ -46,15 +46,31 @@ _AATRACKING_TYPE_MAP = {
 }
 
 
+def _aa(legacy: str, current: str) -> AliasChoices:
+    # The Dec 2026 portal rewrite (/api/Public/FetchPublicVehicles) switched
+    # from UPPER_SNAKE to camelCase keys; accept both.
+    return AliasChoices(legacy, current)
+
+
 class AATrackingItem(BaseModel):
-    VEH_ID: int
-    VEH_NAME: str = ""
-    VEH_EVENT_DATETIME: datetime | None = None
-    VEH_EVENT_LATITUDE: float = 0.0
-    VEH_EVENT_LONGITUDE: float = 0.0
-    VEH_EVENT_HEADING: float | None = 0.0
-    LOO_TYPE: str = ""
-    LOO_DESCRIPTION: str = ""
+    VEH_ID: int = Field(validation_alias=_aa("VEH_ID", "vehId"))
+    VEH_NAME: str = Field("", validation_alias=_aa("VEH_NAME", "vehName"))
+    VEH_EVENT_DATETIME: datetime | None = Field(
+        None, validation_alias=_aa("VEH_EVENT_DATETIME", "vehEventDateTime")
+    )
+    VEH_EVENT_LATITUDE: float = Field(
+        0.0, validation_alias=_aa("VEH_EVENT_LATITUDE", "vehEventLatitude")
+    )
+    VEH_EVENT_LONGITUDE: float = Field(
+        0.0, validation_alias=_aa("VEH_EVENT_LONGITUDE", "vehEventLongitude")
+    )
+    VEH_EVENT_HEADING: float | None = Field(
+        0.0, validation_alias=_aa("VEH_EVENT_HEADING", "vehEventHeading")
+    )
+    LOO_TYPE: str = Field("", validation_alias=_aa("LOO_TYPE", "looType"))
+    LOO_DESCRIPTION: str = Field(
+        "", validation_alias=_aa("LOO_DESCRIPTION", "looDescription")
+    )
 
     @field_validator("VEH_EVENT_DATETIME", mode="before")
     @classmethod
@@ -160,9 +176,9 @@ class HitechMapsItem(BaseModel):
             return None
         try:
             dt = datetime.strptime(self.DateTime, "%Y-%m-%d %H:%M:%S")
-            # Assume Newfoundland Standard Time (UTC-3:30)
-            nst = timezone(timedelta(hours=-3, minutes=-30))
-            return dt.replace(tzinfo=nst)
+            # The feed reports UTC (verified Dec 2026 against wall clock;
+            # treating it as NST put positions 3.5h in the future).
+            return dt.replace(tzinfo=timezone.utc)
         except ValueError:
             return None
 
@@ -367,7 +383,10 @@ async def fetch_source(client: httpx.AsyncClient, source) -> dict | list:
         resp.raise_for_status()
         return resp.json()
 
-    resp = await client.get(source.api_url, params=params, headers=headers, timeout=10)
+    # An empty params dict would strip any query string baked into api_url.
+    resp = await client.get(
+        source.api_url, params=params or None, headers=headers, timeout=10
+    )
     resp.raise_for_status()
     data = resp.json()
 

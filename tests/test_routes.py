@@ -367,3 +367,38 @@ def test_openapi_spec(test_client):
     assert "/stats" in paths
     assert "/track" in paths
     assert "/sources" in paths
+
+
+def test_get_vehicles_realtime_etag_and_gzip(test_client):
+    app = test_client.app
+    app.state.store["realtime"] = {
+        "st_johns": {
+            "type": "FeatureCollection",
+            "features": [_make_snapshot_feature("v1", "st_johns")],
+        },
+    }
+    try:
+        first = test_client.get("/vehicles", headers={"Accept-Encoding": "gzip"})
+        assert first.headers["content-encoding"] == "gzip"
+        etag = first.headers["etag"]
+
+        again = test_client.get("/vehicles", headers={"If-None-Match": etag})
+        assert again.status_code == 304
+
+        app.state.store["realtime"]["st_johns"] = {
+            "type": "FeatureCollection",
+            "features": [],
+        }
+        changed = test_client.get("/vehicles", headers={"If-None-Match": etag})
+        assert changed.status_code == 200
+        assert changed.json()["features"] == []
+    finally:
+        del app.state.store["realtime"]
+
+
+def test_get_coverage_served_from_memory_cache(test_client):
+    url = "/coverage?since=2026-02-19T00:00:00Z&until=2026-02-20T00:00:00Z"
+    first = test_client.get(url)
+    with patch("where_the_plow.cache.get", side_effect=AssertionError):
+        second = test_client.get(url, headers={"If-None-Match": first.headers["etag"]})
+    assert second.status_code == 304
