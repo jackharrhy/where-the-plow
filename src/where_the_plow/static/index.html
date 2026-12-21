@@ -62,16 +62,16 @@
         </script>
         <link
             rel="stylesheet"
-            href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css"
+            href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         />
         <link
             rel="stylesheet"
-            href="https://unpkg.com/nouislider@15/dist/nouislider.min.css"
+            href="https://unpkg.com/nouislider@15.8.1/dist/nouislider.min.css"
         />
         <link rel="stylesheet" href="/static/style.css" />
-        <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
-        <script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
-        <script src="https://unpkg.com/nouislider@15/dist/nouislider.min.js"></script>
+        <link rel="preconnect" href="https://unpkg.com" crossorigin />
+        <script defer src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+        <script defer src="https://unpkg.com/nouislider@15.8.1/dist/nouislider.min.js"></script>
     </head>
     <body>
         <div id="map"></div>
@@ -111,9 +111,6 @@
                 <div class="detail-row" id="detail-source"></div>
             </div>
             <div id="coverage-panel">
-                <div class="coverage-hint">
-                    Load coverage data for a time window
-                </div>
                 <div id="time-range-presets" class="toggle-group">
                     <button data-hours="6">6h</button>
                     <button data-hours="12">12h</button>
@@ -124,9 +121,6 @@
                     <input type="date" id="coverage-date" />
                 </div>
                 <div id="coverage-range-label"></div>
-                <div class="coverage-hint">
-                    View as route lines or activity heatmap
-                </div>
                 <div id="coverage-view-toggle" class="toggle-group">
                     <button id="btn-lines" class="active">Lines</button>
                     <button id="btn-heatmap">Heatmap</button>
@@ -243,8 +237,7 @@
                     target="_blank"
                     rel="noopener"
                     >Mount Pearl</a
-                >
-                &amp;
+                >, Paradise, CBS &amp;
                 <a
                     href="https://gps5.aatracking.com/newfoundland/wintermaintenance.html"
                     target="_blank"
@@ -272,9 +265,9 @@
                 <h2>where the plow</h2>
                 <p>
                     Snowplow activity across
-                    <strong>St. John's</strong>,
-                    <strong>Mount Pearl</strong>, and
-                    <strong>Provincial</strong> routes in Newfoundland.
+                    <strong>St. John's</strong>, <strong>Mount Pearl</strong>,
+                    <strong>Paradise</strong>, <strong>Conception Bay South</strong>,
+                    and <strong>Provincial</strong> routes in Newfoundland.
                     See which streets have been plowed, track individual
                     vehicles in realtime, and explore historical coverage.
                 </p>
@@ -288,7 +281,8 @@
                             target="_blank"
                             rel="noopener"
                             >City of St. John's AVL</a
-                        >, Mount Pearl, and Provincial tracking systems &mdash;
+                        >, Mount Pearl, Paradise, CBS, and Provincial tracking
+                        systems &mdash;
                         and stored for historical playback.
                     </p>
                 </div>
@@ -310,39 +304,6 @@
                             by data source or vehicle type.
                         </li>
                     </ul>
-                </div>
-                <div class="welcome-section">
-                    <h4>Legend</h4>
-                    <div class="welcome-legend">
-                        <span
-                            ><span
-                                class="legend-swatch"
-                                style="background: #2563eb"
-                            ></span
-                            >Plow truck</span
-                        >
-                        <span
-                            ><span
-                                class="legend-swatch"
-                                style="background: #ea580c"
-                            ></span
-                            >Loader</span
-                        >
-                        <span
-                            ><span
-                                class="legend-swatch"
-                                style="background: #16a34a"
-                            ></span
-                            >Grader</span
-                        >
-                        <span
-                            ><span
-                                class="legend-swatch"
-                                style="background: #6b7280"
-                            ></span
-                            >Other</span
-                        >
-                    </div>
                 </div>
                 <div class="welcome-section">
                     <h4>About</h4>
@@ -438,11 +399,11 @@
                 <div id="changelog-content">Loading...</div>
             </div>
         </div>
-        <script src="https://storage.ko-fi.com/cdn/widget/Widget_2.js"></script>
-        <script>
-            kofiwidget2.init('Support me on Ko-fi', '#4d0e0e', 'N4N0OLPJS');
-            document.getElementById('kofi-container').innerHTML = kofiwidget2.getHTML();
-        </script>
-        <script src="/static/app.js"></script>
+        <script defer src="/static/app.js"></script>
+        <script
+            async
+            src="https://storage.ko-fi.com/cdn/widget/Widget_2.js"
+            onload="kofiwidget2.init('Support me on Ko-fi', '#4d0e0e', 'N4N0OLPJS'); document.getElementById('kofi-container').innerHTML = kofiwidget2.getHTML();"
+        ></script>
     </body>
 </html>

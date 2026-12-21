@@ -6,12 +6,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from where_the_plow import collector
 from where_the_plow.config import settings
 from where_the_plow.db import Database
+from where_the_plow.payload import PayloadCache
 from where_the_plow.routes import router
 
 logging.basicConfig(
@@ -27,6 +29,7 @@ async def lifespan(app: FastAPI):
     db.init()
     app.state.db = db
     app.state.store = {}
+    app.state.coverage_payloads = PayloadCache(max_bytes=64 * 1024 * 1024)
     logger.info("Database initialized at %s", settings.db_path)
 
     task = asyncio.create_task(collector.run(db, app.state.store))
@@ -52,9 +55,23 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(router)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+class CachedStaticFiles(StaticFiles):
+    """Long-lived caching for content-hashed (?v=) assets, short for the rest."""
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        if b"v=" in scope.get("query_string", b""):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=300"
+        return response
+
 
 STATIC_DIR = Path(__file__).parent / "static"
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+app.mount("/static", CachedStaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 def _file_hash(path: Path) -> str:
@@ -78,7 +95,7 @@ _INDEX_HTML = _build_index_html()
 
 @app.get("/", include_in_schema=False)
 def root():
-    return HTMLResponse(_INDEX_HTML)
+    return HTMLResponse(_INDEX_HTML, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health", tags=["system"])
