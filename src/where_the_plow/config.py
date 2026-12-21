@@ -17,9 +17,13 @@ class Settings(BaseSettings):
     avl_api_url: str = (
         "https://map.stjohns.ca/mapsrv/rest/services/AVL/MapServer/0/query"
     )
-    mt_pearl_api_url: str = "https://gps5.aatracking.com/api/MtPearlPortal/GetPlows"
+    mt_pearl_api_url: str = (
+        "https://gps5.aatracking.com/api/Public/FetchPublicVehicles"
+        "?companyId=198&lookupMins=60"
+    )
     provincial_api_url: str = (
-        "https://gps5.aatracking.com/api/NewfoundlandPortal/GetPlows"
+        "https://gps5.aatracking.com/api/Public/FetchPublicVehicles"
+        "?companyId=197&lookupMins=60"
     )
     paradise_api_url: str = "https://hitechmaps.com/townparadise/db.php"
     cbs_api_url: str = (

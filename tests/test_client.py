@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from where_the_plow.client import (
     parse_aatracking_response,
@@ -228,9 +228,10 @@ def test_parse_hitechmaps_response():
     assert positions[0]["speed"] == 0.0
     assert positions[0]["is_driving"] == "no"  # ignition on but speed 0
 
-    # Timestamp: 2026-02-26 01:04:25 NST (UTC-3:30)
-    nst = timezone(timedelta(hours=-3, minutes=-30))
-    assert positions[0]["timestamp"] == datetime(2026, 2, 26, 1, 4, 25, tzinfo=nst)
+    # Feed timestamps are UTC
+    assert positions[0]["timestamp"] == datetime(
+        2026, 2, 26, 1, 4, 25, tzinfo=timezone.utc
+    )
 
     # Second vehicle: plow, ignition on and speed > 0 → driving
     assert vehicles[1]["vehicle_id"] == "b3C"
@@ -335,3 +336,35 @@ def test_parse_geotab_bad_coords_skipped():
     vehicles, positions = parse_geotab_response(data)
     assert len(vehicles) == 1
     assert vehicles[0]["vehicle_id"] == "good"
+
+
+def test_parse_aatracking_public_api_camelcase():
+    """Dec 2026 portal rewrite: /api/Public/FetchPublicVehicles uses camelCase keys."""
+    data = [
+        {
+            "vehId": 17181,
+            "vehName": "23-02D",
+            "vehUniqueId": "358013097968565",
+            "vehEventDateTime": "2026-12-21T18:58:43",
+            "vehEventLatitude": 47.50284,
+            "vehEventLongitude": -52.8070133,
+            "vehEventHeading": 298.3,
+            "looType": "HEAVY_TYPE",
+            "looCode": "SnowPlowBlue_",
+            "looDescription": "Large Snow Plow_Blue",
+            "vehSegType": "ST",
+        }
+    ]
+    vehicles, positions = parse_aatracking_response(data)
+    assert vehicles == [
+        {
+            "vehicle_id": "17181",
+            "description": "23-02D (Large Snow Plow_Blue)",
+            "vehicle_type": "LOADER",
+        }
+    ]
+    assert positions[0]["timestamp"] == datetime(
+        2026, 12, 21, 18, 58, 43, tzinfo=timezone.utc
+    )
+    assert positions[0]["latitude"] == 47.50284
+    assert positions[0]["bearing"] == 298
