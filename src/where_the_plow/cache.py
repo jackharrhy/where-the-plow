@@ -40,7 +40,7 @@ def _is_historical(until: datetime) -> bool:
     return until_utc < today_start
 
 
-def _ttl_for(until: datetime) -> int:
+def ttl_for(until: datetime) -> int:
     return HISTORICAL_TTL_SECONDS if _is_historical(until) else RECENT_TTL_SECONDS
 
 
@@ -108,7 +108,7 @@ def put(
     _ensure_dir()
     _evict_if_needed()
     path = CACHE_DIR / f"{_cache_key(since, until, source)}.json"
-    ttl = _ttl_for(until)
+    ttl = ttl_for(until)
     payload = {
         "expires_at": time.time() + ttl,
         "trails": trails,

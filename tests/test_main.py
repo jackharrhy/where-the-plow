@@ -49,3 +49,11 @@ def test_health(test_client):
     assert resp.status_code == 200
     assert resp.json() == {"status": "ok"}
     assert ping.call_count == 1
+
+
+def test_static_cache_headers(test_client):
+    hashed = test_client.get("/static/style.css?v=abc")
+    assert "immutable" in hashed.headers["cache-control"]
+    plain = test_client.get("/static/style.css")
+    assert plain.headers["cache-control"] == "public, max-age=300"
+    assert test_client.get("/").headers["cache-control"] == "no-cache"

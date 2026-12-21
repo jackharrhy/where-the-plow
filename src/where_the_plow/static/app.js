@@ -1455,10 +1455,13 @@ class PlowApp {
     timeSliderEl.noUiSlider.set([0, 1000]);
     this.map.clearCoverage();
     try {
-      const resp = await fetch(
-        `/coverage?since=${since.toISOString()}&until=${until.toISOString()}`,
-        { signal },
-      );
+      const [resp] = await Promise.all([
+        fetch(
+          `/coverage?since=${since.toISOString()}&until=${until.toISOString()}`,
+          { signal },
+        ),
+        ensureDeckOverlay(this.map),
+      ]);
       this.coverageData = await resp.json();
       // Pre-parse timestamp strings to epoch ms (once, not per frame)
       const baseTime = since.getTime();
@@ -1635,34 +1638,37 @@ class PlowApp {
   startAutoRefresh() {
     if (this.refreshInterval) return;
     this._sourceRefreshCounter = 0;
-    this.refreshInterval = setInterval(async () => {
-      if (this.mode !== "realtime") return;
-      try {
-        const rawData = await fetchVehicles();
-        const freshData = filterRecentFeatures(rawData);
-        this.vehicleData = freshData;
-        this.map.updateVehicles(freshData);
-        this.map.updateMiniTrails(buildMiniTrails(freshData));
-        updateVehicleCount(freshData);
-        this.updateDetailFromData(freshData);
-        this.refreshTrail();
-      } catch (err) {
-        console.error("Failed to refresh vehicles:", err);
-      }
+    this.refreshInterval = setInterval(() => this.refreshTick(), 6000);
+  }
 
-      // Re-fetch sources every ~60s (10 ticks * 6s) to update staleness info
-      this._sourceRefreshCounter = (this._sourceRefreshCounter || 0) + 1;
-      if (this._sourceRefreshCounter >= 10) {
-        this._sourceRefreshCounter = 0;
-        try {
-          const resp = await fetch("/sources");
-          if (resp.ok) {
-            this.sources = await resp.json();
-          }
-        } catch (_) { /* ignore */ }
-      }
-      this.updateSourceStaleness();
-    }, 6000);
+  async refreshTick() {
+    // Background tabs don't need live positions; catch up when visible again.
+    if (this.mode !== "realtime" || document.hidden) return;
+    try {
+      const rawData = await fetchVehicles();
+      const freshData = filterRecentFeatures(rawData);
+      this.vehicleData = freshData;
+      this.map.updateVehicles(freshData);
+      this.map.updateMiniTrails(buildMiniTrails(freshData));
+      updateVehicleCount(freshData);
+      this.updateDetailFromData(freshData);
+      this.refreshTrail();
+    } catch (err) {
+      console.error("Failed to refresh vehicles:", err);
+    }
+
+    // Re-fetch sources every ~60s (10 ticks * 6s) to update staleness info
+    this._sourceRefreshCounter = (this._sourceRefreshCounter || 0) + 1;
+    if (this._sourceRefreshCounter >= 10) {
+      this._sourceRefreshCounter = 0;
+      try {
+        const resp = await fetch("/sources");
+        if (resp.ok) {
+          this.sources = await resp.json();
+        }
+      } catch (_) { /* ignore */ }
+    }
+    this.updateSourceStaleness();
   }
 
   stopAutoRefresh() {
@@ -1850,13 +1856,35 @@ document
   .getElementById("detail-close")
   .addEventListener("click", () => app.closeDetail());
 
+/* ── deck.gl (lazy — only coverage mode needs it) ──── */
+
+const DECK_GL_URL = "https://unpkg.com/deck.gl@9.4.2/dist.min.js";
+let deckOverlayPromise = null;
+
+function ensureDeckOverlay(plowMap) {
+  deckOverlayPromise ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = DECK_GL_URL;
+    script.onload = resolve;
+    script.onerror = () => {
+      deckOverlayPromise = null;
+      reject(new Error("Failed to load deck.gl"));
+    };
+    document.head.appendChild(script);
+  }).then(() => {
+    plowMap.deckOverlay = new deck.MapboxOverlay({ layers: [] });
+    plowMap.map.addControl(plowMap.deckOverlay);
+  });
+  return deckOverlayPromise;
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && app.refreshInterval) app.refreshTick();
+});
+
 /* ── Map load: sources, layers, handlers ───────────── */
 
 plowMap.on("load", async () => {
-  // Initialize deck.gl overlay for coverage rendering
-  plowMap.deckOverlay = new deck.MapboxOverlay({ layers: [] });
-  plowMap.map.addControl(plowMap.deckOverlay);
-
   await app.loadSources();
 
   const rawData = await fetchVehicles();

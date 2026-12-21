@@ -11,19 +11,17 @@ from fastapi.responses import JSONResponse
 
 from where_the_plow import cache
 from where_the_plow.models import (
-    CoverageFeature,
     CoverageFeatureCollection,
-    CoverageProperties,
     Feature,
     FeatureCollection,
     FeatureProperties,
-    LineStringGeometry,
     Pagination,
     PointGeometry,
     SignupRequest,
     StatsResponse,
     ViewportTrack,
 )
+from where_the_plow.payload import Payload
 from where_the_plow.snapshot import build_realtime_snapshot
 
 log = logging.getLogger(__name__)
@@ -87,6 +85,10 @@ DEFAULT_LIMIT = 200
 MAX_LIMIT = 2000
 STATS_CACHE_TTL_SECONDS = 60
 _stats_cache_lock = threading.Lock()
+
+# Lets shared caches/proxies coalesce the 6s polls from every open tab.
+VEHICLES_CACHE_CONTROL = "public, max-age=3"
+_realtime_lock = threading.Lock()
 
 
 def _rows_to_feature_collection(rows: list[dict], limit: int) -> FeatureCollection:
@@ -173,15 +175,33 @@ def get_sources(request: Request):
     }
 
 
-def _merge_realtime_snapshots(snapshots: dict[str, dict]) -> dict:
-    """Merge per-source realtime FeatureCollection dicts into one."""
-    merged_features = []
-    for fc in snapshots.values():
-        merged_features.extend(fc.get("features", []))
-    return {
-        "type": "FeatureCollection",
-        "features": merged_features,
-    }
+def _rebuild_dirty_snapshots(db, store: dict, only: str | None) -> None:
+    dirty = store.get("dirty", {})
+    for src_name, is_dirty in list(dirty.items()):
+        if is_dirty and (only is None or src_name == only):
+            store["realtime"][src_name] = build_realtime_snapshot(db, source=src_name)
+            dirty[src_name] = False
+
+
+def _snapshot_payload(store: dict, key: str, snapshots: list[dict]) -> Payload:
+    """Serialize merged snapshots once, reusing it until any snapshot is replaced.
+
+    Snapshots are replaced (never mutated) on rebuild, so identity comparison is
+    enough to detect staleness. The cache holds references to the snapshot
+    dicts so their ids can't be recycled.
+    """
+    payloads = store.setdefault("payloads", {})
+    hit = payloads.get(key)
+    if hit is not None:
+        cached_snapshots, payload = hit
+        if len(cached_snapshots) == len(snapshots) and all(
+            a is b for a, b in zip(cached_snapshots, snapshots)
+        ):
+            return payload
+    features = [f for fc in snapshots for f in fc.get("features", [])]
+    payload = Payload.from_obj({"type": "FeatureCollection", "features": features})
+    payloads[key] = (snapshots, payload)
+    return payload
 
 
 @router.get(
@@ -210,26 +230,19 @@ def get_vehicles(
     # so we rebuild lazily here only when someone actually requests the data.
     store = getattr(request.app.state, "store", {})
     if after is None and "realtime" in store:
-        dirty = store.get("dirty", {})
         db = request.app.state.db
-
-        # Rebuild any stale source snapshots before serving
-        if source is not None:
-            if dirty.get(source):
-                store["realtime"][source] = build_realtime_snapshot(db, source=source)
-                dirty[source] = False
-            if source in store["realtime"]:
-                return JSONResponse(content=store["realtime"][source])
-            # source not in cache — fall through to DB query
-        else:
-            # Rebuild all dirty sources
-            for src_name, is_dirty in list(dirty.items()):
-                if is_dirty:
-                    store["realtime"][src_name] = build_realtime_snapshot(
-                        db, source=src_name
-                    )
-                    dirty[src_name] = False
-            return JSONResponse(content=_merge_realtime_snapshots(store["realtime"]))
+        with _realtime_lock:
+            _rebuild_dirty_snapshots(db, store, only=source)
+            if source is None:
+                payload = _snapshot_payload(
+                    store, "*", list(store["realtime"].values())
+                )
+            elif source in store["realtime"]:
+                payload = _snapshot_payload(store, source, [store["realtime"][source]])
+            else:
+                payload = None  # source not in cache — fall through to DB query
+        if payload is not None:
+            return payload.response(request, VEHICLES_CACHE_CONTROL)
 
     db = request.app.state.db
     rows = db.get_latest_positions(limit=limit, after=after, source=source)
@@ -336,28 +349,39 @@ def get_coverage(
     if until is None:
         until = now
 
-    # Disk cache for all windows/sources (short TTL for recent, longer for historical)
-    trails = cache.get(since, until, source=source)
-    if trails is None:
-        trails = db.get_coverage_trails(
-            since=since, until=until, **({"source": source} if source else {})
-        )
-        cache.put(since, until, trails, source=source)
+    def build() -> Payload:
+        # Disk cache survives restarts; the in-memory payload cache in front of
+        # it serves the hot windows (e.g. "last 24h") without re-reading JSON.
+        trails = cache.get(since, until, source=source)
+        if trails is None:
+            trails = db.get_coverage_trails(since=since, until=until, source=source)
+            cache.put(since, until, trails, source=source)
+        return Payload.from_obj(_trails_to_feature_collection(trails))
 
-    features = [
-        CoverageFeature(
-            geometry=LineStringGeometry(coordinates=t["coordinates"]),
-            properties=CoverageProperties(
-                vehicle_id=t["vehicle_id"],
-                vehicle_type=t["vehicle_type"],
-                description=t["description"],
-                timestamps=t["timestamps"],
-                source=t.get("source", "st_johns"),
-            ),
-        )
-        for t in trails
-    ]
-    return CoverageFeatureCollection(features=features)
+    ttl = cache.ttl_for(until)
+    key = f"{since.isoformat()}|{until.isoformat()}|{source or ''}"
+    payload = request.app.state.coverage_payloads.get_or_build(key, ttl, build)
+    return payload.response(request, f"public, max-age={min(ttl, 300)}")
+
+
+def _trails_to_feature_collection(trails: list[dict]) -> dict:
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": {"type": "LineString", "coordinates": t["coordinates"]},
+                "properties": {
+                    "vehicle_id": t["vehicle_id"],
+                    "vehicle_type": t["vehicle_type"],
+                    "description": t["description"],
+                    "timestamps": t["timestamps"],
+                    "source": t.get("source", "st_johns"),
+                },
+            }
+            for t in trails
+        ],
+    }
 
 
 @router.get(
