@@ -62,7 +62,7 @@ Write in plain English -- no file paths, no code snippets, no technical
 jargon. Each entry links to a GitHub commit range via
 `[View changes](compare URL)` so technical users can drill in.
 
-**Format:** Each entry is `## YYYY-MM-DD — Title` followed by a few
+**Format:** Each entry is `## YYYY-MM-DD - Title` followed by a few
 sentences, an optional `**Contributors:**` line (only for non-Jack
 contributors), and a `[View changes]()` link. Increment the
 `<!-- changelog-id: N -->` integer at the top whenever a new entry is added.
