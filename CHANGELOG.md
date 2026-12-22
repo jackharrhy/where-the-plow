@@ -8,7 +8,7 @@ the handle to see search, the legend, and everything else. In coverage mode the
 time slider and play button stay in view, so you can watch the streets fill in
 while you scrub. Buttons and checkboxes are bigger and easier to tap, too.
 
-[View changes](https://github.com/jackharrhy/where-the-plow/compare/1e03512...e2642b0)
+[View changes](https://github.com/jackharrhy/where-the-plow/compare/c369319...ddac7c3)
 
 ## 2026-12-22 - Corner Brook and Torbay Plows Added
 Two more towns are on the map! Corner Brook's plows and heavy equipment, and
@@ -17,7 +17,7 @@ Torbay's snow clearing fleet, are now tracked alongside everyone else.
 Torbay's tracker doesn't share vehicle names or report times, so its plows have
 short labels and show when we last checked on them.
 
-[View changes](https://github.com/jackharrhy/where-the-plow/compare/aa3f423...1e03512)
+[View changes](https://github.com/jackharrhy/where-the-plow/compare/c369319...ddac7c3)
 
 ## 2026-12-21 - New Season, New Where the Plow
 Winter's back, and so is the plow tracker! Everything has been updated and
@@ -27,7 +27,7 @@ faster, uses less data, and takes a break while it's in a background tab.
 The look got a light tidy too, and the welcome screen now lists every town
 being tracked.
 
-[View changes](https://github.com/jackharrhy/where-the-plow/compare/1e728ac...b7d4a18)
+[View changes](https://github.com/jackharrhy/where-the-plow/compare/1e728ac...fc882a9)
 
 ## 2026-02-26 - Paradise Plows Added
 The Town of Paradise's plows are now tracked alongside St. John's, Mount Pearl,
