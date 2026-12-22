@@ -722,79 +722,145 @@ body.controls-left .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
     text-decoration: underline;
 }
 
-/* ── Mobile panel toggle ───────────────────────────── */
+/* ── Mobile bottom sheet ───────────────────────────── */
 
-#panel-toggle {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    background: var(--color-panel-bg);
-    color: var(--color-text);
-    border: var(--border-strong);
-    border-radius: 6px;
-    width: 40px;
-    height: 40px;
-    cursor: pointer;
-    z-index: 11;
-    backdrop-filter: blur(6px);
-    font-size: 20px;
-    line-height: 1;
+#sheet-handle {
     display: none;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.2s;
 }
 
-#panel-toggle:hover {
-    background: var(--color-panel-bg-hover);
-    border-color: var(--color-border-hover);
-}
-
-#panel-toggle:active {
-    transform: scale(0.95);
-}
-
-/* ── Responsive ────────────────────────────────────── */
-
-@media (max-width: 768px) {
+@media (max-width: 640px) {
     #info-panel {
-        width: 220px;
-        font-size: 12px;
-        padding: 12px 14px;
-        top: 8px;
-        right: 8px;
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: auto;
+        max-height: 75vh;
+        max-height: 75dvh;
+        padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+        border-top: var(--border-subtle);
+        background: var(--color-modal-bg);
+        font-size: 14px;
+        overscroll-behavior: contain;
+    }
+
+    #sheet-handle {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        width: calc(100% + 32px);
+        height: 24px;
+        margin: 0 -16px 2px;
+        padding: 0;
+        border: none;
+        background: var(--color-modal-bg);
+        cursor: pointer;
+        touch-action: none;
+    }
+
+    #sheet-handle::before {
+        content: "";
+        width: 40px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--color-border-hover);
+    }
+
+    /* Collapsed: just the essentials, so the map stays visible */
+    #info-panel:not(.expanded) .sheet-extra {
+        display: none !important;
+    }
+
+    #info-panel:not(.expanded) #coverage-panel {
+        margin-top: 4px;
+        padding-top: 4px;
     }
 
     #info-panel h3 {
+        font-size: 15px;
+        margin-bottom: 4px;
+    }
+
+    /* Bigger touch targets */
+    #mode-toggle button {
+        padding: 9px 0;
         font-size: 14px;
     }
 
-    #panel-toggle {
-        display: flex;
-        top: 16px;
-        right: 16px;
-        width: 36px;
+    #time-range-presets button,
+    #coverage-view-toggle button {
+        padding: 8px 0;
+        font-size: 13px;
+    }
+
+    #vehicle-count,
+    #db-size,
+    #vehicle-detail .detail-row {
+        font-size: 13px;
+    }
+
+    #vehicle-detail .detail-close {
+        font-size: 24px;
+        padding: 4px 8px;
+        margin: -8px -8px 0 8px;
+    }
+
+    #btn-play,
+    #btn-stop {
+        width: 40px;
+        height: 40px;
+        font-size: 14px;
+    }
+
+    /* 16px stops iOS Safari zooming in on focus */
+    #address-search,
+    #coverage-date,
+    #playback-speed,
+    #playback-follow {
+        font-size: 16px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+
+    #time-slider {
+        margin: 14px 12px 10px;
+    }
+
+    #time-slider .noUi-handle {
+        width: 24px;
+        height: 24px;
+        top: -10px;
+        right: -12px;
+    }
+
+    .legend-row {
+        font-size: 14px;
+        min-height: 36px;
+    }
+
+    #legend-vehicles .legend-row {
+        margin-bottom: 0;
+    }
+
+    .legend-check {
+        width: 18px;
+        height: 18px;
+    }
+
+    .legend-zoom-btn {
+        width: 32px;
         height: 36px;
-        font-size: 18px;
+        margin-left: -8px;
     }
 
-    #info-panel {
-        display: none;
-    }
-
-    #info-panel.open {
-        display: block;
-    }
-
-    /* Move map controls to the left so they don't sit behind the panel */
+    /* Keep map controls above the sheet */
+    .maplibregl-ctrl-bottom-left,
     .maplibregl-ctrl-bottom-right {
-        left: 0;
-        right: auto;
-    }
-
-    .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
-        float: left;
-        margin: 0 0 10px 10px;
+        bottom: var(--sheet-height, 0px);
     }
 }
 
@@ -1091,6 +1157,61 @@ body.controls-left .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
     #welcome-modal h2,
     #changelog-modal h2 {
         font-size: 17px;
+    }
+}
+
+/* Phones: modals rise from the bottom like the panel, with readable text
+   and a close button that stays reachable while scrolling */
+@media (max-width: 640px) {
+    #welcome-overlay,
+    #changelog-overlay {
+        padding: 0;
+        align-items: flex-end;
+    }
+
+    #welcome-modal,
+    #changelog-modal {
+        max-width: none;
+        max-height: 92vh;
+        max-height: 92dvh;
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+        border-bottom: none;
+        padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+        font-size: 15px;
+        overscroll-behavior: contain;
+    }
+
+    #welcome-modal h2,
+    #changelog-modal h2 {
+        font-size: 20px;
+    }
+
+    #welcome-close,
+    #changelog-close {
+        position: sticky;
+        top: 0;
+        float: right;
+        z-index: 1;
+        width: 44px;
+        height: 44px;
+        margin: -10px -10px 0 0;
+        font-size: 28px;
+        border-radius: 50%;
+        background: var(--color-modal-bg);
+    }
+
+    .welcome-section h4 {
+        font-size: 13px;
+    }
+
+    .changelog article h2 {
+        font-size: 17px;
+        line-height: 1.35;
+    }
+
+    .changelog-link-btn,
+    .welcome-dismiss-btn {
+        font-size: 15px;
     }
 }
 

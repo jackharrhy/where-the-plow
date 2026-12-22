@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from where_the_plow.client import (
     parse_aatracking_response,
+    parse_plowtracker_kml,
     parse_avl_response,
     parse_geotab_response,
     parse_hitechmaps_response,
@@ -368,3 +369,44 @@ def test_parse_aatracking_public_api_camelcase():
     )
     assert positions[0]["latitude"] == 47.50284
     assert positions[0]["bearing"] == 298
+
+
+SAMPLE_PLOWTRACKER_KML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document><Folder><name>vehicle_positions</name>
+    <Placemark id="vehicle_positions.64867428">
+      <name>vehicle_positions.64867428</name>
+      <description>&lt;ul class="textattributes"&gt;
+  &lt;li&gt;&lt;strong&gt;&lt;span class="atr-name"&gt;site_id&lt;/span&gt;:&lt;/strong&gt; &lt;span class="atr-value"&gt;697a2ba5d7cf39115c936fc7&lt;/span&gt;&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;&lt;span class="atr-name"&gt;asset_id&lt;/span&gt;:&lt;/strong&gt; &lt;span class="atr-value"&gt;6568ad9adc0f71475801a031&lt;/span&gt;&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;&lt;span class="atr-name"&gt;heading&lt;/span&gt;:&lt;/strong&gt; &lt;span class="atr-value"&gt;-50.0&lt;/span&gt;&lt;/li&gt;
+&lt;/ul&gt;</description>
+      <Point><coordinates>-52.739625999999994,47.647065</coordinates></Point>
+    </Placemark>
+    <Placemark id="no-asset">
+      <description>nothing useful</description>
+      <Point><coordinates>-52.7,47.6</coordinates></Point>
+    </Placemark>
+  </Folder></Document>
+</kml>"""
+
+
+def test_parse_plowtracker_kml():
+    now = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
+    vehicles, positions = parse_plowtracker_kml(SAMPLE_PLOWTRACKER_KML, now)
+    assert vehicles == [
+        {
+            "vehicle_id": "6568ad9adc0f71475801a031",
+            "description": "Torbay a031",
+            "vehicle_type": "SA PLOW TRUCK",
+        }
+    ]
+    assert positions[0]["longitude"] == -52.739625999999994
+    assert positions[0]["latitude"] == 47.647065
+    assert positions[0]["bearing"] == 310
+    assert positions[0]["timestamp"] == now
+
+
+def test_parse_plowtracker_kml_empty_folder():
+    empty = '<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Folder/></Document></kml>'
+    assert parse_plowtracker_kml(empty) == ([], [])

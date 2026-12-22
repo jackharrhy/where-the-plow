@@ -11,6 +11,7 @@ from where_the_plow.client import (
     parse_aatracking_response,
     parse_hitechmaps_response,
     parse_geotab_response,
+    parse_plowtracker_kml,
 )
 from where_the_plow.config import SOURCES
 from where_the_plow.db import Database
@@ -55,6 +56,8 @@ def process_poll(
         vehicles, positions = parse_hitechmaps_response(response, collected_at=now)
     elif parser == "geotab":
         vehicles, positions = parse_geotab_response(response, collected_at=now)
+    elif parser == "plowtracker":
+        vehicles, positions = parse_plowtracker_kml(response, collected_at=now)
     else:
         raise ValueError(f"Unknown parser: {parser}")
 

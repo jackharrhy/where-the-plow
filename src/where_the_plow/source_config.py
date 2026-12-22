@@ -9,7 +9,7 @@ class SourceConfig:
     poll_interval: int  # seconds
     center: tuple[float, float]  # (lng, lat)
     zoom: int
-    parser: str  # "avl" or "aatracking"
+    parser: str  # "avl", "aatracking", "hitechmaps", "geotab", "plowtracker"
     enabled: bool = True
     referer: str | None = None
     min_coverage_zoom: int = 0  # below this zoom, hide in coverage view
@@ -76,6 +76,28 @@ def build_sources(settings) -> dict[str, SourceConfig]:
             zoom=12,
             parser="geotab",
             enabled=settings.source_cbs_enabled,
+            min_coverage_zoom=10,
+        ),
+        "corner_brook": SourceConfig(
+            name="corner_brook",
+            display_name="Corner Brook",
+            api_url=settings.corner_brook_api_url,
+            poll_interval=settings.source_corner_brook_poll_interval,
+            center=(-57.95, 48.95),
+            zoom=12,
+            parser="geotab",
+            enabled=settings.source_corner_brook_enabled,
+            min_coverage_zoom=10,
+        ),
+        "torbay": SourceConfig(
+            name="torbay",
+            display_name="Torbay",
+            api_url=settings.torbay_api_url,
+            poll_interval=settings.source_torbay_poll_interval,
+            center=(-52.735, 47.658),
+            zoom=13,
+            parser="plowtracker",
+            enabled=settings.source_torbay_enabled,
             min_coverage_zoom=10,
         ),
     }
