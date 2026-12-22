@@ -1,5 +1,15 @@
-<!-- changelog-id: 14 -->
+<!-- changelog-id: 15 -->
 # Changelog
+
+## 2026-12-22 — Corner Brook and Torbay Plows Added
+Two more towns are on the map! Corner Brook's plows and heavy equipment, and
+the Town of Torbay's snow clearing fleet, are now tracked alongside St. John's,
+Mount Pearl, Paradise, Conception Bay South, and the Provincial fleet.
+
+Torbay's tracker doesn't share vehicle names or exact report times, so its
+plows show up with short labels and are timed by when we last checked on them.
+
+[View changes](https://github.com/jackharrhy/where-the-plow/compare/aa3f423...1e03512)
 
 ## 2026-12-21 — New Season, New Where the Plow
 Winter's back, and so is the plow tracker! Under the hood, everything has been

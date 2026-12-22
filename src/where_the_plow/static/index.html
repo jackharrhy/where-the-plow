@@ -2,7 +2,7 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <title>where the plow - St. John's Snowplow Tracker</title>
         <meta
             name="description"
@@ -75,10 +75,16 @@
     </head>
     <body>
         <div id="map"></div>
-        <button id="panel-toggle" title="Toggle info panel">&#9776;</button>
         <div id="info-panel">
+            <button
+                id="sheet-handle"
+                type="button"
+                aria-label="Show more"
+                aria-expanded="false"
+                aria-controls="info-panel"
+            ></button>
             <h3>where the plow</h3>
-            <div id="search-container">
+            <div id="search-container" class="sheet-extra">
                 <div id="search-input-wrap">
                     <input
                         type="search"
@@ -97,8 +103,8 @@
                 <button id="btn-coverage">Coverage</button>
             </div>
             <div id="vehicle-count">Loading vehicles...</div>
-            <div id="db-size" style="display: none"></div>
-            <div id="vehicle-hint">
+            <div id="db-size" class="sheet-extra" style="display: none"></div>
+            <div id="vehicle-hint" class="sheet-extra">
                 Select a vehicle to see its trail and details
             </div>
             <div id="vehicle-detail">
@@ -120,12 +126,12 @@
                 <div id="date-picker-row">
                     <input type="date" id="coverage-date" />
                 </div>
-                <div id="coverage-range-label"></div>
-                <div id="coverage-view-toggle" class="toggle-group">
+                <div id="coverage-range-label" class="sheet-extra"></div>
+                <div id="coverage-view-toggle" class="toggle-group sheet-extra">
                     <button id="btn-lines" class="active">Lines</button>
                     <button id="btn-heatmap">Heatmap</button>
                 </div>
-                <div class="coverage-hint">
+                <div class="coverage-hint sheet-extra">
                     Drag the handles to narrow the visible time range
                 </div>
                 <span id="slider-label"></span>
@@ -144,7 +150,7 @@
                             <option value="realtime">Realtime</option>
                         </select>
                     </div>
-                    <div class="playback-row">
+                    <div class="playback-row sheet-extra">
                         <label class="playback-label">Follow:</label>
                         <select id="playback-follow" title="Follow vehicle">
                             <option value="">None</option>
@@ -153,7 +159,7 @@
                 </div>
                 <div id="coverage-loading">Loading coverage data...</div>
             </div>
-            <div id="legend">
+            <div id="legend" class="sheet-extra">
                 <div id="legend-header">
                     <div class="legend-title">Legend</div>
                     <button id="legend-toggle" title="Collapse legend">
@@ -223,8 +229,8 @@
                     </div>
                 </div>
             </div>
-            <div id="kofi-container"></div>
-            <div id="panel-footer">
+            <div id="kofi-container" class="sheet-extra"></div>
+            <div id="panel-footer" class="sheet-extra">
                 Data from
                 <a
                     href="https://map.stjohns.ca/avl/"

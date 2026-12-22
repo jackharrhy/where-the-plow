@@ -55,6 +55,7 @@ function showSearchResults(results, query) {
     item.addEventListener("click", () => {
       const lon = parseFloat(item.dataset.lon);
       const lat = parseFloat(item.dataset.lat);
+      collapseSheetOnMobile();
       plowMap.map.flyTo({ center: [lon, lat], zoom: 17, duration: 1000 });
       addressSearchInput.value = "";
       hideSearchResults();
@@ -333,28 +334,56 @@ changelogOverlay.addEventListener("click", (e) => {
   if (e.target === changelogOverlay) hideChangelog();
 });
 
-/* ── Panel toggle (mobile) ──────────────────────────── */
+/* ── Info panel / mobile bottom sheet ──────────────── */
 
-const panelToggle = document.getElementById("panel-toggle");
 const infoPanel = document.getElementById("info-panel");
+const sheetHandle = document.getElementById("sheet-handle");
+const mobileQuery = window.matchMedia("(max-width: 640px)");
 
-panelToggle.addEventListener("click", () => {
-  const isOpen = infoPanel.classList.toggle("open");
-  panelToggle.textContent = isOpen ? "\u2715" : "\u2630";
-});
-
-/* ── Move map controls when panel is tall ──────────── */
-
-function updateControlPosition() {
-  const panel = document.getElementById("info-panel");
-  const panelHeight = panel.offsetHeight;
-  const viewportHeight = window.innerHeight;
-  // If panel uses >=70% of viewport height, shift controls left
-  document.body.classList.toggle("controls-left", panelHeight >= viewportHeight * 0.7);
+function setSheetExpanded(expanded) {
+  infoPanel.classList.toggle("expanded", expanded);
+  sheetHandle.setAttribute("aria-expanded", String(expanded));
+  sheetHandle.setAttribute("aria-label", expanded ? "Show less" : "Show more");
+  if (!expanded) infoPanel.scrollTop = 0;
 }
 
-const _panelObserver = new ResizeObserver(updateControlPosition);
-_panelObserver.observe(document.getElementById("info-panel"));
+function collapseSheetOnMobile() {
+  if (mobileQuery.matches) setSheetExpanded(false);
+}
+
+sheetHandle.addEventListener("click", () => {
+  setSheetExpanded(!infoPanel.classList.contains("expanded"));
+});
+
+// Swipe the handle up to expand, down to collapse
+let sheetTouchY = null;
+sheetHandle.addEventListener("touchstart", (e) => {
+  sheetTouchY = e.touches[0].clientY;
+}, { passive: true });
+sheetHandle.addEventListener("touchend", (e) => {
+  if (sheetTouchY === null) return;
+  const dy = e.changedTouches[0].clientY - sheetTouchY;
+  sheetTouchY = null;
+  if (Math.abs(dy) < 20) return; // treat as a tap; click handles it
+  e.preventDefault();
+  setSheetExpanded(dy < 0);
+});
+
+/* Desktop: move map controls left when the panel is tall.
+   Mobile: lift map controls above the bottom sheet. */
+
+function updateControlPosition() {
+  const panelHeight = infoPanel.offsetHeight;
+  if (mobileQuery.matches) {
+    document.body.classList.remove("controls-left");
+    document.documentElement.style.setProperty("--sheet-height", panelHeight + "px");
+  } else {
+    document.documentElement.style.removeProperty("--sheet-height");
+    document.body.classList.toggle("controls-left", panelHeight >= window.innerHeight * 0.7);
+  }
+}
+
+new ResizeObserver(updateControlPosition).observe(infoPanel);
 window.addEventListener("resize", updateControlPosition);
 
 /* ── PlowMap class ─────────────────────────────────── */
@@ -673,7 +702,22 @@ const plowMap = new PlowMap("map", {
   style: "https://tiles.openfreemap.org/styles/liberty",
   center: savedView ? savedView.center : [-52.71, 47.56],
   zoom: savedView ? savedView.zoom : 12,
+  attributionControl: { compact: true },
 });
+
+// Start with the attribution collapsed to its (i) button on small screens
+plowMap.map.once("idle", () => {
+  if (!mobileQuery.matches) return;
+  document
+    .querySelectorAll(".maplibregl-ctrl-attrib.maplibregl-compact-show")
+    .forEach((el) => {
+      el.classList.remove("maplibregl-compact-show");
+      el.removeAttribute("open");
+    });
+});
+
+// Tapping the map tucks the sheet away
+plowMap.on("click", collapseSheetOnMobile);
 
 const geolocate = new maplibregl.GeolocateControl({
   positionOptions: { enableHighAccuracy: true },
@@ -1823,6 +1867,7 @@ document.getElementById("legend-sources").addEventListener("click", (e) => {
     if (features.length > 0) {
       const bounds = new maplibregl.LngLatBounds();
       for (const f of features) bounds.extend(f.geometry.coordinates);
+      collapseSheetOnMobile();
       plowMap.map.fitBounds(bounds, { padding: 50, maxZoom: 13 });
       return;
     }
@@ -1830,6 +1875,7 @@ document.getElementById("legend-sources").addEventListener("click", (e) => {
   // No vehicles — fly to source's default center/zoom
   if (app.sources[sourceKey]) {
     const src = app.sources[sourceKey];
+    collapseSheetOnMobile();
     plowMap.map.flyTo({ center: src.center, zoom: src.zoom });
   }
 });
