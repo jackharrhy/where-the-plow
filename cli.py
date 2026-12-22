@@ -17,6 +17,7 @@ COMMANDS = {
     "db-pull": "Pull production DB into data/backups/ (stops/starts prod)",
     "db-use-prod": "Copy a backup to data/plow.db for local dev",
     "signups": "Export newsletter signups to CSV and HTML",
+    "export-archives": "Export positions as harrhy R2 daily archives (gzipped NDJSON)",
 }
 
 APP = "where_the_plow.main:app"
@@ -409,6 +410,90 @@ def signups():
     print(f"  HTML: {html_path.relative_to(ROOT)}")
 
 
+# Paradise (hitechmaps) timestamps were parsed as NST until the 2026-12-21
+# deploy, so those rows sit 3.5h in the future (#55). Fix them on the way out.
+PARADISE_FIX_BEFORE = "2026-12-21 19:11:00+00"
+
+
+def export_archives():
+    """Write one gzipped NDJSON file per source per UTC day, in the layout the
+    harrhy PlowSourceOrb reads from R2: plow/positions/<source>/<YYYY-MM-DD>.ndjson.gz
+
+    Usage: uv run python cli.py export-archives [db_path] [--since YYYY-MM-DD]
+    """
+    import gzip
+    import json
+
+    import duckdb
+
+    args = sys.argv[2:]
+    since = None
+    if "--since" in args:
+        i = args.index("--since")
+        since = args[i + 1]
+        del args[i : i + 2]
+    db_path = Path(args[0]) if args else ROOT / "data" / "plow.db"
+    if not db_path.exists():
+        print(f"Database not found: {db_path}", file=sys.stderr)
+        sys.exit(1)
+    out_root = ROOT / "data" / "harrhy-archives"
+
+    conn = duckdb.connect(str(db_path), read_only=True)
+    conn.execute("SET TimeZone = 'UTC'")
+    conn.execute("SET threads = 2")
+    conn.execute(
+        f"""
+        CREATE TEMP VIEW fixed AS
+        SELECT p.source, p.vehicle_id, p.longitude, p.latitude, p.bearing, p.speed,
+               CASE WHEN p.source = 'paradise' AND p.collected_at < TIMESTAMPTZ '{PARADISE_FIX_BEFORE}'
+                    THEN p.timestamp - INTERVAL 210 MINUTE
+                    ELSE p.timestamp END AS ts
+        FROM positions p
+        """
+    )
+    day_filter = "WHERE CAST(ts AS DATE) >= CAST(? AS DATE)" if since else ""
+    days = conn.execute(
+        f"""
+        SELECT source, CAST(ts AS DATE) AS day, count(*) AS n
+        FROM fixed {day_filter}
+        GROUP BY 1, 2 ORDER BY 2, 1
+        """,
+        [since] if since else [],
+    ).fetchall()
+
+    total = 0
+    for source, day, n in days:
+        rows = conn.execute(
+            """
+            SELECT f.vehicle_id, epoch_ms(f.ts), f.longitude, f.latitude,
+                   f.bearing, f.speed, v.description, v.vehicle_type
+            FROM fixed f
+            LEFT JOIN vehicles v ON v.vehicle_id = f.vehicle_id AND v.source = f.source
+            WHERE f.source = ? AND f.ts >= CAST(? AS TIMESTAMPTZ)
+              AND f.ts < CAST(? AS TIMESTAMPTZ) + INTERVAL 1 DAY
+            ORDER BY f.ts
+            """,
+            [source, str(day), str(day)],
+        ).fetchall()
+        path = out_root / "plow" / "positions" / source / f"{day}.ndjson.gz"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lines = (
+            json.dumps(
+                {"v": v, "t": t, "x": x, "y": y, "b": b, "s": sp, "d": d, "k": k},
+                separators=(",", ":"),
+            )
+            for v, t, x, y, b, sp, d, k in rows
+        )
+        with gzip.open(path, "wt") as fh:
+            fh.write("\n".join(lines))
+        total += len(rows)
+        print(f"{source:13s} {day} {len(rows):>8,} positions")
+
+    conn.close()
+    print(f"\nWrote {total:,} positions in {len(days)} files under {out_root}")
+    print("Upload with e.g.: rclone copy data/harrhy-archives r2:harrhy-plow")
+
+
 def usage():
     print("Usage: uv run cli.py <command>\n")
     print("Commands:")
@@ -429,6 +514,7 @@ def main():
         "db-pull": db_pull,
         "db-use-prod": db_use_prod,
         "signups": signups,
+        "export-archives": export_archives,
     }
     dispatch[cmd]()
 
