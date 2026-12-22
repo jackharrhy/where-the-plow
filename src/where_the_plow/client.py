@@ -1,4 +1,6 @@
 import logging
+import re
+from xml.etree import ElementTree
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -234,6 +236,65 @@ def parse_geotab_response(
     return vehicles, positions
 
 
+# ── Skyhawk PlowTracker (Torbay) response handling ───────────────────
+
+# GeoServer renders each vehicle as a KML Placemark whose <description> is an
+# HTML attribute list (site_id, asset_id, icon, heading). There is no
+# timestamp or vehicle name, so timestamps use collected_at.
+
+_KML_NS = {"k": "http://www.opengis.net/kml/2.2"}
+_KML_ATTR_RE = re.compile(
+    r'atr-name">([^<]+)</span>:</strong>\s*<span class="atr-value">([^<]*)</span>'
+)
+
+
+def parse_plowtracker_kml(
+    kml: str, collected_at: datetime | None = None
+) -> tuple[list[dict], list[dict]]:
+    now = collected_at or datetime.now(timezone.utc)
+    vehicles = []
+    positions = []
+    root = ElementTree.fromstring(kml)
+    for placemark in root.iterfind(".//k:Placemark", _KML_NS):
+        attrs = dict(
+            _KML_ATTR_RE.findall(
+                placemark.findtext("k:description", default="", namespaces=_KML_NS)
+            )
+        )
+        vehicle_id = attrs.get("asset_id")
+        coords = placemark.findtext("k:Point/k:coordinates", namespaces=_KML_NS)
+        if not vehicle_id or not coords:
+            continue
+        try:
+            lng, lat = (float(v) for v in coords.strip().split(",")[:2])
+        except ValueError:
+            continue
+        try:
+            bearing = int(float(attrs.get("heading", 0))) % 360
+        except ValueError:
+            bearing = 0
+
+        vehicles.append(
+            {
+                "vehicle_id": vehicle_id,
+                "description": f"Torbay {vehicle_id[-4:]}",
+                "vehicle_type": "SA PLOW TRUCK",
+            }
+        )
+        positions.append(
+            {
+                "vehicle_id": vehicle_id,
+                "timestamp": now,
+                "longitude": lng,
+                "latitude": lat,
+                "bearing": bearing,
+                "speed": None,
+                "is_driving": None,
+            }
+        )
+    return vehicles, positions
+
+
 # ── Parsers ──────────────────────────────────────────────────────────
 
 
@@ -357,8 +418,8 @@ def parse_hitechmaps_response(
     return vehicles, positions
 
 
-async def fetch_source(client: httpx.AsyncClient, source) -> dict | list:
-    """Fetch data from any source. Returns raw JSON (dict for AVL, list for AATracking)."""
+async def fetch_source(client: httpx.AsyncClient, source) -> dict | list | str:
+    """Fetch raw data for a source: parsed JSON, or KML text for PlowTracker."""
     headers = {}
     params = {}
 
@@ -374,14 +435,23 @@ async def fetch_source(client: httpx.AsyncClient, source) -> dict | list:
             headers["Referer"] = source.referer
 
     if source.parser == "geotab":
-        # Two-step fetch: get signed URL, then fetch data from GCS bucket
-        resp = await client.get(source.api_url, timeout=10)
-        resp.raise_for_status()
-        signed_url = resp.json()["url"]
+        # Two-step fetch per bucket file: get signed URL, then fetch the data.
+        # api_url may list several files (one per service group); merge them.
+        merged: dict = {}
+        for url in (u.strip() for u in source.api_url.split(",") if u.strip()):
+            resp = await client.get(url, timeout=10)
+            resp.raise_for_status()
+            signed_url = resp.json()["url"]
 
-        resp = await client.get(signed_url, timeout=10)
+            resp = await client.get(signed_url, timeout=10)
+            resp.raise_for_status()
+            merged.update(resp.json())
+        return merged
+
+    if source.parser == "plowtracker":
+        resp = await client.get(source.api_url, timeout=20)
         resp.raise_for_status()
-        return resp.json()
+        return resp.text
 
     # An empty params dict would strip any query string baked into api_url.
     resp = await client.get(

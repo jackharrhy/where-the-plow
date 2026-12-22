@@ -43,8 +43,20 @@ Either way, the app starts at `http://localhost:8000`. DuckDB data persists to `
 | `SOURCE_MT_PEARL_POLL_INTERVAL` | `30` | Mount Pearl poll interval (seconds) |
 | `SOURCE_PROVINCIAL_ENABLED` | `true` | Enable/disable Provincial source |
 | `SOURCE_PROVINCIAL_POLL_INTERVAL` | `30` | Provincial poll interval (seconds) |
-| `MT_PEARL_API_URL` | Mount Pearl AVL endpoint | Override Mount Pearl API URL |
-| `PROVINCIAL_API_URL` | Provincial AVL endpoint | Override Provincial API URL |
+| `SOURCE_PARADISE_ENABLED` | `true` | Enable/disable Paradise source |
+| `SOURCE_PARADISE_POLL_INTERVAL` | `10` | Paradise poll interval (seconds) |
+| `SOURCE_CBS_ENABLED` | `true` | Enable/disable Conception Bay South source |
+| `SOURCE_CBS_POLL_INTERVAL` | `15` | CBS poll interval (seconds) |
+| `SOURCE_CORNER_BROOK_ENABLED` | `true` | Enable/disable Corner Brook source |
+| `SOURCE_CORNER_BROOK_POLL_INTERVAL` | `15` | Corner Brook poll interval (seconds) |
+| `SOURCE_TORBAY_ENABLED` | `true` | Enable/disable Torbay source |
+| `SOURCE_TORBAY_POLL_INTERVAL` | `60` | Torbay poll interval (seconds) |
+| `MT_PEARL_API_URL` | Mount Pearl AATracking endpoint | Override Mount Pearl API URL |
+| `PROVINCIAL_API_URL` | Provincial AATracking endpoint | Override Provincial API URL |
+| `PARADISE_API_URL` | Paradise HitechMaps endpoint | Override Paradise API URL |
+| `CBS_API_URL` | CBS Geotab bucket file | Override CBS API URL |
+| `CORNER_BROOK_API_URL` | Corner Brook Geotab bucket files | Comma-separated Geotab file URLs, merged |
+| `TORBAY_API_URL` | Torbay PlowTracker WMS (KML) | Override Torbay WMS GetMap URL |
 
 ## API
 

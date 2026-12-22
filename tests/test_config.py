@@ -52,6 +52,8 @@ def test_sources_registry_has_required_sources():
     assert "provincial" in SOURCES
     assert "paradise" in SOURCES
     assert "cbs" in SOURCES
+    assert "corner_brook" in SOURCES
+    assert "torbay" in SOURCES
 
 
 def test_source_config_has_required_fields():
@@ -62,7 +64,13 @@ def test_source_config_has_required_fields():
         assert src.poll_interval > 0
         assert len(src.center) == 2
         assert src.zoom > 0
-        assert src.parser in ("avl", "aatracking", "hitechmaps", "geotab")
+        assert src.parser in (
+            "avl",
+            "aatracking",
+            "hitechmaps",
+            "geotab",
+            "plowtracker",
+        )
         assert src.min_coverage_zoom >= 0
 
 

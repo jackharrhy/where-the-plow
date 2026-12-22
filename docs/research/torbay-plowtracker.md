@@ -1,6 +1,6 @@
 # Torbay PlowTracker (Skyhawk / ConnectAnywhere)
 
-**Status:** API reverse-engineered, not yet implemented
+**Status:** Implemented (Dec 2026) -- parser: `plowtracker`, source: `torbay`
 **GitHub issue:** TBD
 **Tracker URL:** https://torbay.plowtracker.com/
 **API type:** GeoServer WMS/WMTS (WFS disabled)
@@ -196,3 +196,23 @@ Known PlowTracker deployments from the JS bundle:
 - Zoom: 13
 - Coverage: Town of Torbay
 - Boundaries: N 47.723, S 47.599, E -52.646, W -52.852
+
+## Confirmed Live Shape (Dec 2026)
+
+Observed during an active storm. Each `<Placemark>` has an id like
+`vehicle_positions.64867428` (a row id that changes between polls, so not
+usable as a vehicle id) and a `<description>` containing an HTML attribute
+list with only:
+
+| Attribute | Example | Use |
+|---|---|---|
+| `site_id` | `697a2ba5d7cf39115c936fc7` | Workspace id |
+| `asset_id` | `6568ad9adc0f71475801a031` | **Stable vehicle id** |
+| `icon` | base64 PNG | Ignored |
+| `heading` | `-50.0` | Bearing (normalised to 0-359) |
+
+Geometry is a `<Point>` (`lng,lat`). There is no timestamp, speed or name,
+so positions are stamped with `collected_at`. `format_options=kmscore:100`
+forces vector output; without it GeoServer may switch to a raster overlay
+when there are many features. `GetFeatureInfo` with
+`info_format=application/json` is not available.
